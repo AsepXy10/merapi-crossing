@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MERAPI CROSSING — Jembatan Bambu di Atas Lava</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow: hidden; }
+  body { background: #1a1218; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff;
+         display: flex; justify-content: center; }
+  #wrap { width: 1280px; max-width: 100vw; }
+  #stage { position: relative; width: 1280px; max-width: 100vw; height: 720px; }
+  #game { display: block; width: 1280px; max-width: 100vw; height: 720px; background: #2c2140;
+          cursor: crosshair; }
+  /* HUD + toolbar float over the canvas so the whole game fits in 1280x720 */
+  #hud { position: absolute; top: 0; left: 0; right: 0; z-index: 4;
+         display: flex; gap: 18px; align-items: center; background: rgba(36, 26, 32, 0.88);
+         padding: 8px 14px; font-size: 15px; font-weight: 600; border-bottom: 2px solid #4a3345; }
+  #hud .meter { flex: 0 0 220px; height: 12px; background: #3a2a33; border-radius: 6px; overflow: hidden; }
+  #budget-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #7fae4c, #e0a83c); }
+  #flash { color: #ffb347; min-width: 200px; font-weight: 600; }
+  /* Toolbar */
+  #toolbar { position: absolute; bottom: 0; left: 0; right: 0; z-index: 4;
+             display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+             background: rgba(46, 33, 41, 0.92); padding: 10px 14px; border-top: 2px solid #4a3345; }
+  #toolbar button { font: 600 14px 'Segoe UI', system-ui, sans-serif; color: #fff; background: #4a3345;
+             border: 2px solid #6d4a5a; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  #toolbar button:hover { background: #5d4256; }
+  #toolbar button.active { background: #e0a83c; color: #241a20; border-color: #ffd23e; }
+  #toolbar button:disabled { opacity: 0.4; cursor: default; }
+  #toolbar .sep { width: 2px; height: 28px; background: #4a3345; margin: 0 4px; }
+  #toolbar .lbl { font-size: 12px; color: #c9a8b8; font-weight: 600; margin-right: 2px; }
+  #btn-drive { background: #2e7d32 !important; border-color: #7fae4c !important; font-size: 16px !important; }
+  #btn-quake { background: #8f2a1e !important; border-color: #d9382b !important; font-size: 16px !important; }
+  /* Full-screen overlays */
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+            justify-content: center; text-align: center; background: rgba(20, 10, 16, 0.55); z-index: 5; }
+  #stage { position: relative; width: 1280px; max-width: 100vw; }
+  .screen h1 { font-size: 64px; letter-spacing: 2px; text-shadow: 0 4px 0 #7a0e00, 0 8px 24px rgba(0,0,0,0.7); }
+  .screen h2 { font-size: 22px; font-weight: 600; color: #ffd98a; margin: 10px 0 26px; }
+  .screen p { font-size: 16px; color: #f2e6d8; max-width: 640px; line-height: 1.5; }
+  .bigbtn { font: 700 22px 'Segoe UI', system-ui, sans-serif; color: #241a20; background: #ffd23e;
+            border: none; border-radius: 12px; padding: 14px 42px; cursor: pointer; margin: 8px;
+            box-shadow: 0 4px 0 #b8860b; }
+  .bigbtn:hover { background: #ffe08a; }
+  .bigbtn.ghost { background: #4a3345; color: #fff; box-shadow: 0 4px 0 #241a20; font-size: 17px; padding: 10px 26px; }
+  .levels { display: flex; gap: 10px; margin: 14px 0; }
+  .levels button { font: 700 15px 'Segoe UI', system-ui, sans-serif; color: #fff; background: #4a3345;
+            border: 2px solid #8a6b7a; border-radius: 10px; padding: 12px 18px; cursor: pointer; text-align: left; }
+  .levels button:hover { border-color: #ffd23e; }
+  .levels button small { display: block; font-weight: 400; color: #d8b8c8; font-size: 12px; margin-top: 4px; }
+  #win-stars, #lose-stars { font-size: 54px; color: #ffd23e; letter-spacing: 6px; margin: 8px 0; }
+  .keys { margin-top: 22px; font-size: 13px; color: #d8b8c8; }
+  .keys b { color: #ffd98a; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div id="screen-title" class="screen">
+      <h1>🌋 MERAPI CROSSING</h1>
+      <h2>Bangun jembatan bambu di atas jurang lava — antar truk bantuan sampai ke desa!</h2>
+      <p>Seret bambu, tali, dan papan dari titik jangkar ke titik jangkar. Tekan <b>DRIVE</b> dan
+         kemudikan truk dengan <b>A / D</b>. Kalau jembatanmu goyah, tekan <b>GEMPA</b> untuk mengujinya
+         sebelum truk lewat. Lava di bawah tidak memaafkan.<br>
+         <b>Rahasia jembatan kokoh: segitiga!</b> Hubungkan juga bagian <b>bawah</b> segitiga dengan
+         balok mendatar — tanpa balok bawah itu, jembatanmu akan melentur dan patah.</p>
+      <div style="margin-top:18px">
+        <button id="btn-start" class="bigbtn">▶ MULAI</button>
+        <button id="btn-freeplay" class="bigbtn ghost">Mode Bebas</button>
+      </div>
+      <div class="levels">
+        <button data-level="0">1 · Jurang Kecil<small>40 bambu · truk ringan</small></button>
+        <button data-level="1">2 · Jurang Lava<small>32 bambu · truk berat · gempa</small></button>
+        <button data-level="2">3 · Jalur Panas<small>32 bambu · dua truk</small></button>
+      </div>
+      <div class="keys">Bangun: <b>seret mouse</b> · Kemudi: <b>A / D</b> atau <b>← / →</b> · Rem: <b>S</b> ·
+        Gempa: <b>G</b> · Suara: <b>M</b> · Drive: <b>Spasi</b></div>
+    </div>
+
+    <div id="screen-win" class="screen">
+      <h1>🎉 SAMPAI!</h1>
+      <div id="win-stars">★★★</div>
+      <p id="win-detail"></p>
+      <div style="margin-top:18px">
+        <button id="btn-next" class="bigbtn">Level Berikutnya ▶</button>
+        <button id="btn-retry" class="bigbtn ghost">Main Lagi</button>
+        <button id="btn-win-menu" class="bigbtn ghost">Menu</button>
+      </div>
+    </div>
+
+    <div id="screen-lose" class="screen">
+      <h1>💥 GAGAL!</h1>
+      <p id="lose-reason" style="font-size:20px"></p>
+      <p style="margin-top:8px">Perkuat segitiga penopang di bawah papan, tambah tali, atau pakai bambu lebih pendek.</p>
+      <div style="margin-top:18px">
+        <button id="btn-restart" class="bigbtn">Coba Lagi</button>
+        <button id="btn-lose-menu" class="bigbtn ghost">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <span id="hud-level">Jurang Kecil</span>
+    <span id="hud-budget">Anggaran: 40 / 40 bagian</span>
+    <div class="meter"><div id="budget-bar"></div></div>
+    <span id="hud-trucks">Truk: 1/1</span>
+    <span id="hud-time">⏱ 0 dtk</span>
+    <span id="hud-flex">Lentur: 0px</span>
+    <span id="hud-stars">☆☆☆</span>
+    <span id="flash"></span>
+  </div>
+
+  <div id="toolbar">
+    <span class="lbl">BANGUN:</span>
+    <button id="tool-beam" class="active" title="Balok bambu — kaku, patah kalau terlalu tegang">🎋 Bambu</button>
+    <button id="tool-rope" title="Tali — hanya menahan tarikan">🪢 Tali</button>
+    <button id="tool-plank" title="Papan lantai — pijakan rata untuk roda">🪵 Papan</button>
+    <button id="tool-anchor" title="Jangkar di batu tebing">⚓ Jangkar</button>
+    <button id="tool-eraser" title="Lepas bagian jembatan">🧽 Hapus</button>
+    <span class="sep"></span>
+    <span class="lbl">SANDBOX:</span>
+    <button id="tool-crate" title="Peti kayu — lempar dan tumpuk">📦 Peti</button>
+    <button id="tool-ball" title="Bola batu — menggelinding">⚽ Bola</button>
+    <button id="tool-barrel" title="Tong berat — uji beban">🛢️ Tong</button>
+    <span class="sep"></span>
+    <button id="btn-drive">▶ DRIVE (Spasi)</button>
+    <button id="btn-quake">🌋 GEMPA (G)</button>
+    <button id="btn-mute">🔊 Suara: Hidup</button>
+    <button id="btn-menu">☰ Menu</button>
+  </div>
+</div>
+
+<script src="src/random.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/terrain.js"></script>
+<script src="src/parts.js"></script>
+<script src="src/truck.js"></script>
+<script src="src/render.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/input.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/stage.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
